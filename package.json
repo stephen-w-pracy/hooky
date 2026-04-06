@@ -1,0 +1,12 @@
+{
+  "name": "hooky",
+  "version": "1.0.0",
+  "description": "A simple webhook inspector for lab environments.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

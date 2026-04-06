@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hooky</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0f1117;
+      --surface:    #1a1d27;
+      --border:     #2a2d3a;
+      --accent:     #00ade4;
+      --accent-dim: #00ade420;
+      --text:       #e2e8f0;
+      --text-muted: #64748b;
+      --green:      #22c55e;
+      --radius:     8px;
+      --mono:       'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      color: var(--accent);
+    }
+
+    #status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: background 0.3s;
+      flex-shrink: 0;
+    }
+    #status-dot.connected    { background: var(--green); }
+    #status-dot.disconnected { background: #ef4444; }
+
+    #status-label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    #count-badge {
+      margin-left: auto;
+      background: var(--accent-dim);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--accent);
+    }
+
+    /* ── Empty state ── */
+    #empty {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--text-muted);
+      padding: 40px;
+    }
+
+    #empty svg { opacity: 0.3; }
+
+    #empty p {
+      font-size: 13px;
+      text-align: center;
+      max-width: 280px;
+    }
+
+    /* ── Hook list ── */
+    #list {
+      flex: 1;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* ── Hook card ── */
+    .hook-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      animation: slide-in 0.2s ease;
+    }
+
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .hook-card.new {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent-dim);
+    }
+
+    .hook-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      user-select: none;
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.15s;
+    }
+
+    .hook-header:hover { background: rgba(255,255,255,0.03); }
+
+    .hook-card.open .hook-header {
+      border-bottom-color: var(--border);
+    }
+
+    .hook-id {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      font-family: var(--mono);
+      background: var(--accent-dim);
+      padding: 1px 7px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .hook-time {
+      font-size: 12px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .hook-preview {
+      font-size: 12px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--mono);
+      flex: 1;
+      min-width: 0;
+    }
+
+    .hook-chevron {
+      color: var(--text-muted);
+      font-size: 11px;
+      flex-shrink: 0;
+      transition: transform 0.2s;
+    }
+
+    .hook-card.open .hook-chevron { transform: rotate(90deg); }
+
+    .hook-body {
+      display: none;
+      padding: 14px;
+    }
+
+    .hook-card.open .hook-body { display: block; }
+
+    pre {
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--text);
+    }
+
+    /* JSON syntax highlighting */
+    .json-key     { color: #7dd3fc; }
+    .json-string  { color: #86efac; }
+    .json-number  { color: #fbbf24; }
+    .json-bool    { color: #f472b6; }
+    .json-null    { color: #94a3b8; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div id="status-dot"></div>
+  <h1>Hooky</h1>
+  <span id="status-label">connecting…</span>
+  <span id="count-badge">0 webhooks</span>
+</header>
+
+<div id="empty">
+  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+    <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>
+    <polyline points="13 2 13 9 20 9"/>
+  </svg>
+  <p>No webhooks received yet.<br/>Send a test event from FME to see it appear here.</p>
+</div>
+
+<div id="list" style="display:none"></div>
+
+<script>
+  const dot         = document.getElementById('status-dot');
+  const statusLabel = document.getElementById('status-label');
+  const countBadge  = document.getElementById('count-badge');
+  const empty       = document.getElementById('empty');
+  const list        = document.getElementById('list');
+
+  let totalCount = 0;
+
+  // ── Syntax highlighter ──────────────────────────────────────────────────
+  function highlight(json) {
+    return json
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(
+        /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+        match => {
+          if (/^"/.test(match)) {
+            if (/:$/.test(match)) return `<span class="json-key">${match}</span>`;
+            return `<span class="json-string">${match}</span>`;
+          }
+          if (/true|false/.test(match)) return `<span class="json-bool">${match}</span>`;
+          if (/null/.test(match))       return `<span class="json-null">${match}</span>`;
+          return `<span class="json-number">${match}</span>`;
+        }
+      );
+  }
+
+  // ── Format timestamp for visitor's locale ───────────────────────────────
+  function formatTime(iso) {
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, {
+      month:  'short', day: 'numeric',
+      hour:   '2-digit', minute: '2-digit', second: '2-digit',
+    });
+  }
+
+  // ── Build a short preview string from a payload ─────────────────────────
+  function preview(payload) {
+    try {
+      const s = JSON.stringify(payload);
+      return s.length > 80 ? s.slice(0, 80) + '…' : s;
+    } catch (_) {
+      return String(payload).slice(0, 80);
+    }
+  }
+
+  // ── Render one hook card ────────────────────────────────────────────────
+  function renderCard(hook, isNew) {
+    const card = document.createElement('div');
+    card.className = 'hook-card' + (isNew ? ' new' : '');
+
+    const payloadJson = JSON.stringify(hook.payload, null, 2);
+
+    card.innerHTML = `
+      <div class="hook-header">
+        <span class="hook-id">#${hook.id}</span>
+        <span class="hook-time">${formatTime(hook.timestamp)}</span>
+        <span class="hook-preview">${preview(hook.payload)}</span>
+        <span class="hook-chevron">▶</span>
+      </div>
+      <div class="hook-body">
+        <pre>${highlight(payloadJson)}</pre>
+      </div>`;
+
+    card.querySelector('.hook-header').addEventListener('click', () => {
+      card.classList.toggle('open');
+    });
+
+    // Auto-expand new cards; remove highlight after a moment
+    if (isNew) {
+      card.classList.add('open');
+      setTimeout(() => card.classList.remove('new'), 3000);
+    }
+
+    return card;
+  }
+
+  // ── Update count badge ──────────────────────────────────────────────────
+  function updateCount(n) {
+    totalCount = n;
+    countBadge.textContent = `${n} webhook${n === 1 ? '' : 's'}`;
+    if (n > 0) {
+      empty.style.display = 'none';
+      list.style.display  = 'flex';
+    }
+  }
+
+  // ── Load existing hooks on page load ────────────────────────────────────
+  fetch('/hooks')
+    .then(r => r.json())
+    .then(existing => {
+      existing.forEach(h => list.appendChild(renderCard(h, false)));
+      updateCount(existing.length);
+    })
+    .catch(() => {});
+
+  // ── SSE – live updates ──────────────────────────────────────────────────
+  function connect() {
+    const es = new EventSource('/events');
+
+    es.onopen = () => {
+      dot.className = 'connected';
+      statusLabel.textContent = 'connected';
+    };
+
+    es.onmessage = e => {
+      const hook = JSON.parse(e.data);
+      list.insertBefore(renderCard(hook, true), list.firstChild);
+      updateCount(totalCount + 1);
+    };
+
+    es.onerror = () => {
+      dot.className = 'disconnected';
+      statusLabel.textContent = 'reconnecting…';
+      es.close();
+      setTimeout(connect, 3000);
+    };
+  }
+
+  connect();
+</script>
+</body>
+</html>
